@@ -1,0 +1,83 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id // This will be Clerk's user ID
+  email     String   @unique
+  name      String?
+  role      Role     @default(VOTER)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  votes     Vote[]
+  elections Election[] @relation("ElectionAdmin")
+  
+  @@map("users")
+}
+
+model Election {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  startDate   DateTime
+  endDate     DateTime
+  isActive    Boolean  @default(false)
+  isPublished Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  adminId     String
+  admin       User     @relation("ElectionAdmin", fields: [adminId], references: [id])
+  candidates  Candidate[]
+  votes       Vote[]
+  
+  @@map("elections")
+}
+
+model Candidate {
+  id          String  @id @default(cuid())
+  name        String
+  description String?
+  imageUrl    String?
+  party       String?
+  manifesto   String?
+  
+  electionId String
+  election   Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  votes      Vote[]
+  
+  @@map("candidates")
+}
+
+model Vote {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+  electionId  String
+  election    Election  @relation(fields: [electionId], references: [id],onDelete: Cascade)
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id])
+  
+  @@unique([userId, electionId])
+  @@map("votes")
+}
+
+enum Role {
+  ADMIN
+  VOTER
+}
